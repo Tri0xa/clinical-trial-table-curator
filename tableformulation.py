@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import http.cookiejar
 import urllib.error
@@ -2383,8 +2384,10 @@ class TrialTableHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", 8000), TrialTableHandler)
-    print("Clinical trial table curator available at http://127.0.0.1:8000")
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    server = ThreadingHTTPServer((host, port), TrialTableHandler)
+    print(f"Clinical trial table curator available at http://{host}:{port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

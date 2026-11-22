@@ -1,6 +1,6 @@
 # Trial Table Curator
 
-A small, local web app for turning clinical-trial results into copyable tables. Paste a registry ID, review the extracted values against the linked source record, then copy individual tables or all tables as Markdown or tab-separated values (TSV).
+A small web app for turning clinical-trial results into copyable tables. Paste a registry ID, review the extracted values against the linked source record, then copy individual tables or all tables as Markdown or tab-separated values (TSV).
 
 ## Run locally
 
@@ -13,6 +13,16 @@ python tableformulation.py
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and enter a trial ID such as `NCT04092582`.
 
 Stop the local server with `Ctrl+C`.
+
+## Deploy on Render
+
+The included `render.yaml` configures a free Render web service. To deploy:
+
+1. Sign in to [Render](https://dashboard.render.com/) and connect the GitHub account that can access this repository.
+2. In Render, choose **New > Blueprint**, select `Tri0xa/clinical-trial-table-curator`, and deploy the Blueprint from the `main` branch.
+3. Wait for the build and deploy to finish, then open the `onrender.com` URL shown for the service.
+
+The service is public: anyone with its URL can use it. The free instance may spin down after inactivity, so its first request after a pause can take about a minute. It has no persistent storage and the app does not save lookup results. Trial identifiers are sent to the relevant official registry for lookup; do not enter participant-level or other personal information. Review Render's current [free instance limits](https://render.com/docs/free).
 
 ## Registry access
 
@@ -59,7 +69,7 @@ Tests use local fixtures and do not call a live registry.
 
 ## Data handling
 
-The server binds to `127.0.0.1` and sends trial identifiers to the ClinicalTrials.gov API for lookup. It does not persist requests or results. Do not enter participant-level information or other personal data.
+The server binds to `127.0.0.1` by default for local use. On Render, it binds to the host and port provided by the platform. Trial identifiers are sent to the ClinicalTrials.gov API or WHO ICTRP for lookup. The app does not persist requests or results. Do not enter participant-level information or other personal data.
 
 ## Known limitations
 
