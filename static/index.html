@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create copyable clinical-trial results tables from registry records.">
+    <title>Trial Table Curator</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <p class="eyebrow">Registry results · curated tables</p>
+        <h1>Trial Table Curator</h1>
+        <p>Paste a trial registry ID to format reported results into copy-ready tables or curation fields.</p>
+      </header>
+
+      <section class="search-panel" aria-labelledby="search-title">
+        <h2 id="search-title">Find a study</h2>
+        <form id="trial-form">
+          <label for="trial-id">Trial ID</label>
+          <div class="search-row">
+            <input id="trial-id" name="trial-id" autocomplete="off" placeholder="e.g. NCT04092582" required>
+            <button type="submit" id="submit-button">Extract tables</button>
+          </div>
+          <p class="hint">ClinicalTrials.gov results take priority when posted. If results are not posted, the app uses that trial's protocol fields. WHO ICTRP is used when no exact ClinicalTrials.gov record is available.</p>
+        </form>
+      </section>
+
+      <div id="status" role="status" aria-live="polite" hidden></div>
+      <section id="results" hidden aria-live="polite"></section>
+    </main>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

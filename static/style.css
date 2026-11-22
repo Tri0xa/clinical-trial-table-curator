@@ -1,0 +1,116 @@
+:root {
+  color-scheme: light;
+  --ink: #182b3d;
+  --muted: #5f6e7c;
+  --line: #d7e0e8;
+  --surface: #ffffff;
+  --background: #f3f7fa;
+  --blue: #145da0;
+  --blue-dark: #0d477d;
+  --soft-blue: #eaf3fa;
+  --warning: #fff6df;
+  --warning-line: #e7c66c;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.page {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 46px 0 72px;
+}
+
+.hero { margin-bottom: 28px; }
+.hero h1 { margin: 4px 0 8px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.04em; }
+.hero p { color: var(--muted); margin: 0; }
+.hero .eyebrow { color: var(--blue); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.search-panel, .trial-card, .table-card, .status-message {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.search-panel { padding: 22px; box-shadow: 0 8px 24px #18344d0b; }
+.search-panel h2 { margin: 0 0 16px; font-size: 1.15rem; }
+label { display: block; margin-bottom: 7px; font-size: 0.9rem; font-weight: 700; }
+.search-row { display: flex; gap: 10px; }
+input {
+  min-width: 0;
+  flex: 1;
+  padding: 12px 14px;
+  border: 1px solid #aebdca;
+  border-radius: 7px;
+  color: var(--ink);
+  font: inherit;
+}
+input:focus { outline: 3px solid #145da033; border-color: var(--blue); }
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 11px 15px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover { background: var(--blue-dark); }
+button:disabled { opacity: 0.6; cursor: wait; }
+.hint { color: var(--muted); font-size: 0.82rem; margin: 8px 0 0; }
+
+#status { margin-top: 16px; }
+.status-message { padding: 14px 16px; }
+.status-message.error { border-color: #dbb7b7; background: #fff5f5; }
+.status-message.warning { border-color: var(--warning-line); background: var(--warning); }
+.status-message p { margin: 0; }
+.status-message .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+a { color: var(--blue); }
+
+#results { margin-top: 22px; }
+.trial-card { padding: 20px; margin-bottom: 18px; }
+.trial-card h2 { margin: 0 0 6px; font-size: 1.35rem; }
+.trial-meta { color: var(--muted); font-size: 0.9rem; }
+.trial-meta a { margin-left: 8px; }
+.toolbar { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 16px; }
+.toolbar button, .table-actions button { background: #e8f0f7; color: var(--blue-dark); }
+.toolbar button:hover, .table-actions button:hover { background: #d8e8f5; }
+
+.metadata { margin-top: 18px; padding: 14px; border-radius: 8px; background: #f6f9fb; }
+.metadata h3 { margin: 0 0 8px; font-size: 0.92rem; }
+.metadata ul { padding-left: 20px; margin: 0; }
+.metadata li { margin: 5px 0; overflow-wrap: anywhere; }
+.metadata strong { color: #334b60; }
+
+.table-card { margin: 14px 0; overflow: hidden; }
+.table-heading { padding: 17px 18px 12px; }
+.table-heading h3 { margin: 0; font-size: 1.08rem; }
+.table-actions { display: flex; gap: 8px; margin-top: 10px; }
+.table-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.bullet-list-wrap { padding: 8px 18px 14px; border-top: 1px solid var(--line); }
+.bullet-list-wrap ul { margin: 0; padding-left: 24px; }
+.bullet-list-wrap > ul > li { margin: 5px 0; overflow-wrap: anywhere; white-space: pre-line; }
+.bullet-list-wrap ul ul { margin-top: 3px; list-style-type: circle; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.88rem; }
+td { min-width: 90px; padding: 8px 10px; border: 1px solid #aeb8c1; text-align: left; vertical-align: middle; white-space: pre-wrap; overflow-wrap: anywhere; }
+td:first-child { width: 22%; }
+.table-row-metadata td:first-child, .table-row-section td:first-child { font-weight: 700; }
+.table-row-arm-title td { font-weight: 700; }
+.empty-message { padding: 13px 18px; margin: 0; color: var(--muted); font-size: 0.9rem; }
+.footnote { color: var(--muted); font-size: 0.82rem; margin-top: 16px; }
+
+@media (max-width: 640px) {
+  .page { width: min(100% - 22px, 1120px); padding-top: 28px; }
+  .search-row { flex-direction: column; }
+  .search-row button { width: 100%; }
+  .search-panel, .trial-card { padding: 16px; }
+  th, td { min-width: 125px; }
+}
