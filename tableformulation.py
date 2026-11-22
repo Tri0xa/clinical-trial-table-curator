@@ -1318,20 +1318,19 @@ def _who_field_values(
 
     def endpoint_items(value: str, label: str) -> list[str]:
         marker = re.search(re.escape(label) + r"\s*:\s*", value, flags=re.IGNORECASE)
-        if not marker:
-            return []
-        text = value[marker.end():]
+        text = value[marker.end():] if marker else value
         text = re.split(
-            r"\s+(?:Main Objective|Secondary Objective|Timepoint\(s\) of evaluation[^:]*|Time frame)\s*:",
+            r"(?:^|[\s;])(?:Main Objective|Secondary Objective|"
+            r"Timepoint\(s\) of evaluation[^:]*|Time frame)\s*:",
             text,
             maxsplit=1,
             flags=re.IGNORECASE,
-        )[0].strip()
-        items = numbered_source_items(text)
+        )[0].strip(" \t\r\n;")
+        items = numbered_source_items(text) if marker else re.split(r"\s*;\s*", text)
         return [
-            re.sub(r"^\d+\.\s*", "", item).strip()
+            re.sub(r"^\d+\.\s*", "", item).strip(" \t\r\n;")
             for item in items
-            if item.strip()
+            if item.strip(" \t\r\n;")
         ]
 
     def other_inclusion_value(label: str, value: str) -> None:

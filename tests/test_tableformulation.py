@@ -640,6 +640,45 @@ class ClinicalTrialTableTests(unittest.TestCase):
         self.assertIn("Sexes Eligible for Study: All", fields["Other Inclusion Criteria"])
         self.assertIn("Accepts Healthy Volunteers: Not reported by this registry; not inferred.", fields["Other Inclusion Criteria"])
 
+    def test_who_outcomes_without_endpoint_prefix_are_extracted_as_bullets(self):
+        registration_rows = [
+            {
+                "kind": "data",
+                "cells": [
+                    "Primary Outcome(s)",
+                    "ACQ-5 score;FEV1/expected value;AQLQ-S score;times of unscheduled visits to hospital;",
+                ],
+            },
+            {
+                "kind": "data",
+                "cells": [
+                    "Secondary Outcome(s)",
+                    "the number of Th1 cells in peripheral blood,;serum IL-2;serum IFN-?;Peripheral blood PBMC transcription factor T-bet;",
+                ],
+            },
+        ]
+
+        fields, _, _ = tableformulation._who_field_values(registration_rows)
+
+        self.assertEqual(
+            fields["Primary Outcome Measures"],
+            [
+                "ACQ-5 score",
+                "FEV1/expected value",
+                "AQLQ-S score",
+                "times of unscheduled visits to hospital",
+            ],
+        )
+        self.assertEqual(
+            fields["Secondary Outcome Measures"],
+            [
+                "the number of Th1 cells in peripheral blood,",
+                "serum IL-2",
+                "serum IFN-?",
+                "Peripheral blood PBMC transcription factor T-bet",
+            ],
+        )
+
     def test_who_explicit_design_criteria_and_pivotal_values_are_not_rewritten(self):
         registration_rows = [
             {
@@ -1153,7 +1192,10 @@ class ClinicalTrialTableTests(unittest.TestCase):
         try:
             base_url = f"http://127.0.0.1:{server.server_port}"
             with urlopen(base_url) as response:
-                self.assertIn("Trial Table Curator", response.read().decode("utf-8"))
+                page = response.read().decode("utf-8")
+                self.assertIn("Trial Table Curator", page)
+                self.assertIn("© 2026 Pratiksha Balaji", page)
+                self.assertIn("pratiksha.balaji@molecularconnections.com", page)
             with urlopen(f"{base_url}/static/app.js") as response:
                 app_js = response.read().decode("utf-8")
                 self.assertIn("Copy all as Markdown", app_js)
