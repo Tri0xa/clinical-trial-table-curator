@@ -120,6 +120,10 @@ def fixture_study():
                         "description": "Reported arm text.",
                         "deathsNumAffected": 1,
                         "deathsNumAtRisk": 12,
+                        "seriousNumAffected": 1,
+                        "seriousNumAtRisk": 12,
+                        "otherNumAffected": 2,
+                        "otherNumAtRisk": 12,
                     }
                 ],
                 "seriousEvents": [
@@ -335,12 +339,44 @@ class ClinicalTrialTableTests(unittest.TestCase):
 
     def test_adverse_events_are_split_by_source_selection_tag(self):
         results = fixture_study()["resultsSection"]
+        results["adverseEventsModule"]["eventGroups"].append(
+            {
+                "id": "EG1",
+                "title": "Control",
+                "description": "Control arm description.",
+                "seriousNumAffected": 3,
+                "otherNumAffected": 4,
+            }
+        )
         tables = tableformulation._adverse_event_tables(results)
         selected, remaining = tables[1], tables[2]
         self.assertEqual(selected["rows"], [])
         self.assertIn("No events are explicitly marked", selected["emptyMessage"])
-        self.assertIn("Serious event (System)", [row["cells"][0] for row in remaining["rows"]])
-        self.assertIn("Other event", [row["cells"][0] for row in remaining["rows"]])
+        self.assertEqual(remaining["columns"], ["", "Treatment", "Control"])
+        self.assertEqual(
+            [row["cells"][0] for row in remaining["rows"]],
+            [
+                "Arm/Group Title",
+                "Serious Adverse Events",
+                "Total",
+                "Other Adverse Events",
+                "Total",
+            ],
+        )
+        self.assertEqual(
+            [row["cells"] for row in remaining["rows"]],
+            [
+                ["Arm/Group Title", "Treatment", "Control"],
+                ["Serious Adverse Events", "", ""],
+                ["Total", "1", "3"],
+                ["Other Adverse Events", "", ""],
+                ["Total", "2", "4"],
+            ],
+        )
+        self.assertNotIn(
+            "Arm/Group Description",
+            [row["cells"][0] for row in remaining["rows"]],
+        )
         death_rows = {row["cells"][0]: row["cells"][1] for row in tables[0]["rows"]}
         self.assertEqual(death_rows["Deaths"], "1")
         self.assertEqual(death_rows["Number at Risk"], "12")
@@ -369,8 +405,7 @@ class ClinicalTrialTableTests(unittest.TestCase):
         self.assertNotIn("P-Value", labels)
         self.assertEqual(table["rows"][0]["cells"][0], "Arm/Group Title")
 
-    def test_pharmacokinetic_and_dynamic_outcomes_are_separated_with_arm_results(self):
-        self.assertFalse(tableformulation._is_pkpd_outcome({"title": "PD-L1 expression"}))
+    def test_pharmacokinetic_and_dynamic_outcomes_remain_in_efficacy(self):
         results = fixture_study()["resultsSection"]
         outcomes = results["outcomeMeasuresModule"]["outcomeMeasures"]
         outcomes[0]["title"] = "General outcome"
@@ -409,21 +444,25 @@ class ClinicalTrialTableTests(unittest.TestCase):
         outcomes.extend([pharmacokinetic, pharmacodynamic])
 
         efficacy = tableformulation._outcomes_table(results)
-        pkpd = tableformulation._pharmacokinetics_dynamics_table(results)
         efficacy_labels = [row["cells"][0] for row in efficacy["rows"]]
-        pkpd_labels = [row["cells"][0] for row in pkpd["rows"]]
 
-        self.assertEqual(pkpd["title"], "Pharmacokinetics and Pharmacodynamics")
-        self.assertIn("1. Pharmacokinetic parameter (Cmax)\nType: Primary", pkpd_labels)
-        self.assertIn("2. PD response\nType: Secondary", pkpd_labels)
-        self.assertNotIn("1. General outcome\nType: Primary", pkpd_labels)
         self.assertIn("1. General outcome\nType: Primary", efficacy_labels)
-        self.assertNotIn("Pharmacokinetic parameter (Cmax)", "\n".join(efficacy_labels))
-        self.assertEqual(pkpd["columns"], ["", "Treatment"])
-        self.assertNotIn("Arm/Group Description", pkpd_labels)
-        self.assertNotIn("Description", pkpd_labels)
-        self.assertIn("12.4", [row["cells"][1] for row in pkpd["rows"]])
-        self.assertNotIn("Over 96 hours", "\n".join(cell for row in pkpd["rows"] for cell in row["cells"]))
+        self.assertIn(
+            "2. Pharmacokinetic parameter (Cmax)\nType: Primary",
+            efficacy_labels,
+        )
+        self.assertIn("3. PD response\nType: Secondary", efficacy_labels)
+        self.assertIn("12.4", [row["cells"][1] for row in efficacy["rows"]])
+        self.assertNotIn(
+            "Over 96 hours",
+            "\n".join(cell for row in efficacy["rows"] for cell in row["cells"]),
+        )
+        payload = fixture_study()
+        payload["resultsSection"] = results
+        tables = tableformulation._ctg_results_payload(payload, "NCT04092582")["tables"]
+        titles = [table["title"] for table in tables]
+        self.assertIn("Efficacy / General Explanation", titles)
+        self.assertNotIn("Pharmacokinetics and Pharmacodynamics", titles)
 
     def test_row_spans_cover_the_full_table_width(self):
         tables = [
@@ -431,7 +470,6 @@ class ClinicalTrialTableTests(unittest.TestCase):
             tableformulation._participant_flow_table(fixture_study()["resultsSection"]),
             *tableformulation._adverse_event_tables(fixture_study()["resultsSection"]),
             tableformulation._outcomes_table(fixture_study()["resultsSection"]),
-            tableformulation._pharmacokinetics_dynamics_table(fixture_study()["resultsSection"]),
         ]
         for table in tables:
             for row in table["rows"]:

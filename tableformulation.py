@@ -316,34 +316,9 @@ def _participant_flow_table(results: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _is_pkpd_outcome(outcome: dict[str, Any]) -> bool:
-    searchable = " ".join(
-        _text(outcome.get(key))
-        for key in ("title", "description", "paramType", "unitOfMeasure")
-    )
-    return bool(
-        re.search(
-            r"\bpharmacokinetic(?:s)?\b|\bpharmacodynamic(?:s)?\b|\bPK\s*/\s*PD\b|\bPK\b|\bPD\b(?!-?\w)",
-            searchable,
-            flags=re.IGNORECASE,
-        )
-    )
-
-
-def _outcomes_table(
-    results: dict[str, Any],
-    *,
-    outcomes: list[dict[str, Any]] | None = None,
-    title: str = "Efficacy / General Explanation",
-    empty_message: str = "The source record did not report outcome-measure rows.",
-) -> dict[str, Any]:
+def _outcomes_table(results: dict[str, Any]) -> dict[str, Any]:
     module = results.get("outcomeMeasuresModule") or {}
-    if outcomes is None:
-        outcomes = [
-            outcome
-            for outcome in module.get("outcomeMeasures", [])
-            if not _is_pkpd_outcome(outcome)
-        ]
+    outcomes = module.get("outcomeMeasures", [])
     groups = _collect_arm_groups(*(outcome.get("groups", []) for outcome in outcomes))
     rows = _arm_rows(groups, include_descriptions=False)
 
@@ -419,35 +394,15 @@ def _outcomes_table(
             )
             rows.append(_row(measure_label, groups, values))
     return {
-        "title": title,
+        "title": "Efficacy / General Explanation",
         "columns": ["", *(group["title"] for group in groups)],
         "rows": rows,
         "emptyMessage": (
-            empty_message
+            "The source record did not report outcome-measure rows."
             if not outcomes
             else ""
         ),
     }
-
-
-def _pharmacokinetics_dynamics_table(
-    results: dict[str, Any],
-) -> dict[str, Any]:
-    module = results.get("outcomeMeasuresModule") or {}
-    outcomes = [
-        outcome
-        for outcome in module.get("outcomeMeasures", [])
-        if _is_pkpd_outcome(outcome)
-    ]
-    return _outcomes_table(
-        results,
-        outcomes=outcomes,
-        title="Pharmacokinetics and Pharmacodynamics",
-        empty_message=(
-            "The source record did not report pharmacokinetic or "
-            "pharmacodynamic outcome-measure rows."
-        ),
-    )
 
 
 def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
@@ -477,7 +432,7 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
         )
 
     selected_rows: list[dict[str, Any]] = _arm_rows(groups)
-    all_event_rows: list[dict[str, Any]] = _arm_rows(groups)
+    all_event_rows: list[dict[str, Any]] = []
 
     for event_type, key in (
         ("Serious adverse event", "seriousEvents"),
@@ -485,14 +440,13 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
     ):
         events = module.get(key, [])
         if events:
-            heading = _section_row(f"{event_type}s", groups)
-            selected_rows.append(heading)
-            all_event_rows.append(heading)
+            selected_rows.append(_section_row(f"{event_type}s", groups))
         for event in events:
             explicitly_selected = event.get("selected") is True or event.get(
                 "isSelected"
             ) is True
-            destination = selected_rows if explicitly_selected else all_event_rows
+            if not explicitly_selected:
+                continue
             event_label = _text(event.get("term"))
             organ_system = _text(event.get("organSystem"))
             if organ_system:
@@ -517,7 +471,7 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
                     if part
                 ),
             )
-            destination.append(_row(event_label, groups, event_values))
+            selected_rows.append(_row(event_label, groups, event_values))
             details = "; ".join(
                 f"{label}: {_text(event[key_name])}"
                 for label, key_name in (
@@ -527,13 +481,34 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
                 if event.get(key_name)
             )
             if details:
-                destination.append(
+                selected_rows.append(
                     _row("Event Details", groups, {"": details}, merged=True)
                 )
 
     if not any(row["kind"] == "data" for row in selected_rows):
         selected_rows = []
-    if not any(row["kind"] == "data" for row in all_event_rows):
+
+    all_event_rows = _arm_rows(groups, include_descriptions=False)
+    aggregate_totals = (
+        ("Serious Adverse Events", "seriousNumAffected"),
+        ("Other Adverse Events", "otherNumAffected"),
+    )
+    totals_by_label = {
+        label: {
+            _text(group.get("title")): _text(group.get(field))
+            for group in event_groups
+            if group.get(field) is not None
+        }
+        for label, field in aggregate_totals
+    }
+    has_aggregate_totals = any(
+        any(values.values()) for values in totals_by_label.values()
+    )
+    if has_aggregate_totals:
+        for label, _ in aggregate_totals:
+            all_event_rows.append(_section_row(label, groups))
+            all_event_rows.append(_row("Total", groups, totals_by_label[label]))
+    else:
         all_event_rows = []
 
     return [
@@ -563,7 +538,7 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
             "columns": ["", *(group["title"] for group in groups)],
             "rows": all_event_rows,
             "emptyMessage": (
-                "The source record did not report serious or other adverse-event rows."
+                "The source record did not report serious or other adverse-event totals."
                 if not all_event_rows
                 else ""
             ),
@@ -1997,7 +1972,6 @@ def _ctg_results_payload(study: dict[str, Any], identifier: str) -> dict[str, An
             _participant_flow_table(results),
             *_adverse_event_tables(results),
             _outcomes_table(results),
-            _pharmacokinetics_dynamics_table(results),
         ],
     }
 

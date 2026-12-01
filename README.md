@@ -43,9 +43,8 @@ The result view creates:
 2. **Further Comments:** Participant Flow in its own arm-as-columns table, with arm titles and descriptions shown once at the top.
 3. **All-cause mortality:** reported death counts and the registry's adverse-event explanation, when supplied.
 4. **Selected adverse events:** includes only events explicitly tagged as selected in source data. ClinicalTrials.gov API v2 does not currently return such a tag, so this table may be empty; the app does not guess which events should be selected.
-5. **Adverse events (serious and other):** combines serious and other adverse-event records, excluding any source-tagged selected events.
-6. **Efficacy / General Explanation:** reported non-PK/PD outcome measures combined in one arm-as-columns table. Outcomes are labeled by title and type; outcome descriptions and statistical-analysis sections are omitted.
-7. **Pharmacokinetics and Pharmacodynamics:** outcome measures explicitly identified as pharmacokinetic or pharmacodynamic are separated into their own arm-as-columns table.
+5. **Adverse events (serious and other):** includes only the source-reported `Total` affected-participant counts for Serious Adverse Events and Other Adverse Events, with arm titles at the top. Individual event rows, risk counts, reporting thresholds, and explanations are omitted from this table.
+6. **Efficacy / General Explanation:** all reported outcome measures, including pharmacokinetic and pharmacodynamic outcomes, are combined in one arm-as-columns table. Outcomes are labeled by title and type; outcome descriptions and statistical-analysis sections are omitted.
 
 Tables follow a registry-style layout: arm/group columns across the top, then arm titles once and arm descriptions where applicable, followed by labeled result rows. Outcome tables omit arm descriptions. Table gridlines are solid. Shared analyzed-participant counts appear once when they are the same across outcomes; when counts differ, the relevant values are retained with their outcome.
 
