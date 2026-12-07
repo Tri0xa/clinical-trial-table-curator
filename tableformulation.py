@@ -449,20 +449,24 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
     groups = _collect_arm_groups(event_groups)
     event_id_titles = _module_id_titles(event_groups)
     death_rows = _arm_rows(groups)
-    deaths = {
-        _text(group.get("title")): _text(group.get("deathsNumAffected"))
-        for group in event_groups
-        if group.get("deathsNumAffected") is not None
-    }
-    at_risk = {
-        _text(group.get("title")): _text(group.get("deathsNumAtRisk"))
-        for group in event_groups
-        if group.get("deathsNumAtRisk") is not None
-    }
-    if any(deaths.values()):
+    if any(group.get("deathsNumAffected") is not None for group in event_groups):
+        death_rows.append(
+            _row(
+                "",
+                groups,
+                {group["title"]: "Affected / at Risk (%)" for group in groups},
+                kind="metadata",
+            )
+        )
+        deaths = {
+            _text(group.get("title")): _format_affected_at_risk(
+                group.get("deathsNumAffected"),
+                group.get("deathsNumAtRisk"),
+            )
+            for group in event_groups
+            if group.get("deathsNumAffected") is not None
+        }
         death_rows.append(_row("Deaths", groups, deaths))
-    if any(at_risk.values()):
-        death_rows.append(_row("Number at Risk", groups, at_risk))
     explanation = _text(module.get("description"))
     if explanation:
         death_rows.append(
@@ -531,6 +535,20 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
         ("Serious Adverse Events", "seriousNumAffected", "seriousNumAtRisk"),
         ("Other Adverse Events", "otherNumAffected", "otherNumAtRisk"),
     )
+    has_aggregate_totals = any(
+        group.get(affected_field) is not None
+        for _, affected_field, _ in aggregate_totals
+        for group in event_groups
+    )
+    if has_aggregate_totals:
+        all_event_rows.append(
+            _row(
+                "",
+                groups,
+                {group["title"]: "Affected / at Risk (%)" for group in groups},
+                kind="metadata",
+            )
+        )
     for label, affected_field, at_risk_field in aggregate_totals:
         if not any(group.get(affected_field) is not None for group in event_groups):
             continue

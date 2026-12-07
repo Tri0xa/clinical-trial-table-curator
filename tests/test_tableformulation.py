@@ -359,6 +359,7 @@ class ClinicalTrialTableTests(unittest.TestCase):
             [row["cells"][0] for row in remaining["rows"]],
             [
                 "Arm/Group Title",
+                "",
                 "Serious Adverse Events",
                 "Total",
                 "Other Adverse Events",
@@ -369,6 +370,7 @@ class ClinicalTrialTableTests(unittest.TestCase):
             [row["cells"] for row in remaining["rows"]],
             [
                 ["Arm/Group Title", "Treatment", "Control"],
+                ["", "Affected / at Risk (%)", "Affected / at Risk (%)"],
                 ["Serious Adverse Events", "", ""],
                 ["Total", "1/12 (8.33%)", "3/4 (75.00%)"],
                 ["Other Adverse Events", "", ""],
@@ -379,9 +381,15 @@ class ClinicalTrialTableTests(unittest.TestCase):
             "Arm/Group Description",
             [row["cells"][0] for row in remaining["rows"]],
         )
-        death_rows = {row["cells"][0]: row["cells"][1] for row in tables[0]["rows"]}
-        self.assertEqual(death_rows["Deaths"], "1")
-        self.assertEqual(death_rows["Number at Risk"], "12")
+        death_table_rows = tables[0]["rows"]
+        death_rows = {row["cells"][0]: row["cells"][1] for row in death_table_rows}
+        header_row = next(row for row in death_table_rows if row["cells"][0] == "")
+        self.assertEqual(
+            header_row["cells"],
+            ["", "Affected / at Risk (%)", "Affected / at Risk (%)"],
+        )
+        self.assertEqual(death_rows["Deaths"], "1/12 (8.33%)")
+        self.assertNotIn("Number at Risk", death_rows)
         self.assertEqual(death_rows["Explanation"], "Verbatim adverse-event explanation.")
 
     def test_adverse_event_sections_omit_unreported_categories_and_keep_zero_totals(self):
@@ -395,9 +403,13 @@ class ClinicalTrialTableTests(unittest.TestCase):
         remaining = tableformulation._adverse_event_tables(results)[2]
         self.assertEqual(
             [row["cells"][0] for row in remaining["rows"]],
-            ["Arm/Group Title", "Serious Adverse Events", "Total"],
+            ["Arm/Group Title", "", "Serious Adverse Events", "Total"],
         )
         self.assertEqual(remaining["rows"][-1]["cells"], ["Total", "0/12 (0.00%)"])
+        self.assertEqual(
+            remaining["rows"][1]["cells"],
+            ["", "Affected / at Risk (%)"],
+        )
 
         event_group.pop("seriousNumAffected")
         event_group.pop("seriousNumAtRisk")
