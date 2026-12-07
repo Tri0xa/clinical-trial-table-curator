@@ -345,7 +345,9 @@ class ClinicalTrialTableTests(unittest.TestCase):
                 "title": "Control",
                 "description": "Control arm description.",
                 "seriousNumAffected": 3,
+                "seriousNumAtRisk": 4,
                 "otherNumAffected": 4,
+                "otherNumAtRisk": 7,
             }
         )
         tables = tableformulation._adverse_event_tables(results)
@@ -368,9 +370,9 @@ class ClinicalTrialTableTests(unittest.TestCase):
             [
                 ["Arm/Group Title", "Treatment", "Control"],
                 ["Serious Adverse Events", "", ""],
-                ["Total", "1", "3"],
+                ["Total", "1/12 (8.33%)", "3/4 (75.00%)"],
                 ["Other Adverse Events", "", ""],
-                ["Total", "2", "4"],
+                ["Total", "2/12 (16.67%)", "4/7 (57.14%)"],
             ],
         )
         self.assertNotIn(
@@ -381,6 +383,27 @@ class ClinicalTrialTableTests(unittest.TestCase):
         self.assertEqual(death_rows["Deaths"], "1")
         self.assertEqual(death_rows["Number at Risk"], "12")
         self.assertEqual(death_rows["Explanation"], "Verbatim adverse-event explanation.")
+
+    def test_adverse_event_sections_omit_unreported_categories_and_keep_zero_totals(self):
+        results = fixture_study()["resultsSection"]
+        event_group = results["adverseEventsModule"]["eventGroups"][0]
+        event_group["seriousNumAffected"] = 0
+        event_group["seriousNumAtRisk"] = 12
+        event_group.pop("otherNumAffected")
+        event_group.pop("otherNumAtRisk")
+
+        remaining = tableformulation._adverse_event_tables(results)[2]
+        self.assertEqual(
+            [row["cells"][0] for row in remaining["rows"]],
+            ["Arm/Group Title", "Serious Adverse Events", "Total"],
+        )
+        self.assertEqual(remaining["rows"][-1]["cells"], ["Total", "0/12 (0.00%)"])
+
+        event_group.pop("seriousNumAffected")
+        event_group.pop("seriousNumAtRisk")
+        remaining = tableformulation._adverse_event_tables(results)[2]
+        self.assertEqual(remaining["rows"], [])
+        self.assertIn("did not report", remaining["emptyMessage"])
 
     def test_explicitly_selected_event_is_excluded_from_combined_table(self):
         results = fixture_study()["resultsSection"]
@@ -402,7 +425,17 @@ class ClinicalTrialTableTests(unittest.TestCase):
         self.assertFalse(any("Time Frame" in column for column in table["columns"]))
         self.assertEqual(result_row["kind"], "data")
         self.assertFalse(any("Statistical Analysis" in label for label in labels))
-        self.assertNotIn("P-Value", labels)
+        p_value_row = next(row for row in table["rows"] if row["cells"][0] == "P-Value")
+        self.assertEqual(p_value_row["cells"][1], "0.01")
+        self.assertEqual(p_value_row["colspans"], [1, 1])
+        self.assertNotIn(
+            "Regression",
+            "\n".join(cell for row in table["rows"] for cell in row["cells"]),
+        )
+        self.assertNotIn(
+            "Hazard Ratio",
+            "\n".join(cell for row in table["rows"] for cell in row["cells"]),
+        )
         self.assertEqual(table["rows"][0]["cells"][0], "Arm/Group Title")
 
     def test_pharmacokinetic_and_dynamic_outcomes_remain_in_efficacy(self):

@@ -9,6 +9,7 @@ import http.cookiejar
 import urllib.error
 import urllib.parse
 import urllib.request
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -135,6 +136,29 @@ def _format_measurement(measurement: dict[str, Any]) -> str:
     if comment:
         value = f"{value}\n{comment}" if value else comment
     return value
+
+
+def _format_affected_at_risk(affected: Any, at_risk: Any) -> str:
+    if affected is None:
+        return ""
+    affected_text = _text(affected)
+    if at_risk is None:
+        return affected_text
+    at_risk_text = _text(at_risk)
+    try:
+        affected_value = Decimal(affected_text)
+        at_risk_value = Decimal(at_risk_text)
+    except InvalidOperation:
+        return f"{affected_text}/{at_risk_text}"
+    if not affected_value.is_finite() or not at_risk_value.is_finite():
+        return f"{affected_text}/{at_risk_text}"
+    if at_risk_value <= 0:
+        return f"{affected_text}/{at_risk_text}"
+    percentage = (affected_value / at_risk_value * 100).quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP,
+    )
+    return f"{affected_text}/{at_risk_text} ({percentage}%)"
 
 
 def _arm_rows(
@@ -393,6 +417,20 @@ def _outcomes_table(results: dict[str, Any]) -> dict[str, Any]:
                 _format_measurement,
             )
             rows.append(_row(measure_label, groups, values))
+        p_values = [
+            _text(analysis.get("pValue"))
+            for analysis in outcome.get("analyses", [])
+            if analysis.get("pValue") is not None
+        ]
+        if p_values:
+            rows.append(
+                _row(
+                    "P-Value",
+                    groups,
+                    {"": "\n".join(p_values)},
+                    merged=True,
+                )
+            )
     return {
         "title": "Efficacy / General Explanation",
         "columns": ["", *(group["title"] for group in groups)],
@@ -490,25 +528,23 @@ def _adverse_event_tables(results: dict[str, Any]) -> list[dict[str, Any]]:
 
     all_event_rows = _arm_rows(groups, include_descriptions=False)
     aggregate_totals = (
-        ("Serious Adverse Events", "seriousNumAffected"),
-        ("Other Adverse Events", "otherNumAffected"),
+        ("Serious Adverse Events", "seriousNumAffected", "seriousNumAtRisk"),
+        ("Other Adverse Events", "otherNumAffected", "otherNumAtRisk"),
     )
-    totals_by_label = {
-        label: {
-            _text(group.get("title")): _text(group.get(field))
+    for label, affected_field, at_risk_field in aggregate_totals:
+        if not any(group.get(affected_field) is not None for group in event_groups):
+            continue
+        values = {
+            _text(group.get("title")): _format_affected_at_risk(
+                group.get(affected_field),
+                group.get(at_risk_field),
+            )
             for group in event_groups
-            if group.get(field) is not None
+            if group.get(affected_field) is not None
         }
-        for label, field in aggregate_totals
-    }
-    has_aggregate_totals = any(
-        any(values.values()) for values in totals_by_label.values()
-    )
-    if has_aggregate_totals:
-        for label, _ in aggregate_totals:
-            all_event_rows.append(_section_row(label, groups))
-            all_event_rows.append(_row("Total", groups, totals_by_label[label]))
-    else:
+        all_event_rows.append(_section_row(label, groups))
+        all_event_rows.append(_row("Total", groups, values))
+    if len(all_event_rows) == 1:
         all_event_rows = []
 
     return [
